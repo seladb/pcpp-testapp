@@ -66,11 +66,7 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           gh release download "$TAG" --pattern "$PACKAGE" --dir download
           # The archive contains a single directory, which is renamed to "package"
-          mkdir extracted
-          case "$PACKAGE" in
-            *.zip) unzip -q download/*.zip -d extracted ;;
-            *) tar -xzf download/*.tar.gz -C extracted ;;
-          esac
+          python -c "import shutil, sys; shutil.unpack_archive(sys.argv[1], 'extracted')" download/*
           mv extracted/* package
 
       - name: Test release package
