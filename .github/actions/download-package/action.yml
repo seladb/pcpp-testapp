@@ -1,0 +1,31 @@
+name: Download PcapPlusPlus release package
+description: >
+  Download a PcapPlusPlus release package and extract it to the "package" directory.
+  Also sets the TAG environment variable to the release tag.
+
+inputs:
+  package:
+    description: Package file name pattern, e.g. pcapplusplus-*-ubuntu-24.04-gcc-*-x86_64.tar.gz
+    required: true
+  tag:
+    description: Release tag. Default is the latest release
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - name: Download release package
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: seladb/PcapPlusPlus
+        INPUT_TAG: ${{ inputs.tag }}
+        PACKAGE: ${{ inputs.package }}
+      run: |
+        TAG="${INPUT_TAG:-$(gh release view --json tagName --jq .tagName)}"
+        echo "Testing release $TAG"
+        echo "TAG=$TAG" >> "$GITHUB_ENV"
+        gh release download "$TAG" --pattern "$PACKAGE" --dir download
+        # The archive contains a single directory, which is renamed to "package"
+        python3 -c "import shutil, sys; shutil.unpack_archive(sys.argv[1], 'extracted')" download/*
+        mv extracted/* package

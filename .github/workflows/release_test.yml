@@ -13,22 +13,53 @@ permissions:
   contents: read
 
 jobs:
-  release-test:
+  # Platforms that have a GitHub runner
+  native:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
+          - name: Ubuntu 22.04
+            runner: ubuntu-22.04
+            package: 'pcapplusplus-*-ubuntu-22.04-gcc-*-x86_64.tar.gz'
           - name: Ubuntu 24.04
             runner: ubuntu-24.04
             package: 'pcapplusplus-*-ubuntu-24.04-gcc-*-x86_64.tar.gz'
+          - name: Ubuntu 26.04
+            runner: ubuntu-26.04
+            package: 'pcapplusplus-*-ubuntu-26.04-gcc-*-x86_64.tar.gz'
+          - name: Ubuntu 26.04 arm64
+            runner: ubuntu-26.04-arm
+            package: 'pcapplusplus-*-ubuntu-26.04-gcc-*-aarch64.tar.gz'
+          - name: Ubuntu 26.04 Intel compiler
+            runner: ubuntu-26.04
+            package: 'pcapplusplus-*-ubuntu-26.04-intel-*-x86_64.tar.gz'
           - name: macOS 15 arm64
             runner: macos-15
             package: 'pcapplusplus-*-macos-arm64-clang-17.*.tar.gz'
-          - name: Windows x64
+          - name: macOS 15 Intel
+            runner: macos-15-intel
+            package: 'pcapplusplus-*-macos-x86_64-clang-17.*.tar.gz'
+          - name: macOS 26 arm64
+            runner: macos-26
+            package: 'pcapplusplus-*-macos-arm64-clang-21.*.tar.gz'
+          - name: macOS 26 Intel
+            runner: macos-26-intel
+            package: 'pcapplusplus-*-macos-x86_64-clang-21.*.tar.gz'
+          - name: Windows Visual Studio x64
             runner: windows-2025
             package: 'pcapplusplus-*-windows-vs*-x64-release.zip'
+          - name: Windows Visual Studio Win32
+            runner: windows-2025
+            package: 'pcapplusplus-*-windows-vs*-win32-release.zip'
+          - name: Windows MinGW x86_64
+            runner: windows-2025
+            package: 'pcapplusplus-*-windows-mingw64-x86_64-gcc-*.zip'
+          - name: Windows MinGW i386
+            runner: windows-2025
+            package: 'pcapplusplus-*-windows-mingw64-i386-gcc-*.zip'
     defaults:
       run:
         shell: bash # Also on Windows
@@ -55,21 +86,92 @@ jobs:
           Start-Process .\winpcap.exe -ArgumentList /S -Wait
 
       - name: Download release package
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: seladb/PcapPlusPlus
-          INPUT_TAG: ${{ inputs.tag }}
-          PACKAGE: ${{ matrix.package }}
-        run: |
-          TAG="${INPUT_TAG:-$(gh release view --json tagName --jq .tagName)}"
-          echo "Testing release $TAG"
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
-          gh release download "$TAG" --pattern "$PACKAGE" --dir download
-          # The archive contains a single directory, which is renamed to "package"
-          python -c "import shutil, sys; shutil.unpack_archive(sys.argv[1], 'extracted')" download/*
-          mv extracted/* package
+        uses: ./.github/actions/download-package
+        with:
+          package: ${{ matrix.package }}
+          tag: ${{ inputs.tag }}
 
       - name: Test release package
         run: |
           python -m pip install -r ci/release_test/requirements.txt
           python -m pytest ci/release_test --package package --tag "$TAG" -v
+
+  # Linux distributions that don't have a GitHub runner
+  container:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Fedora 42
+            image: fedora:42
+            package: 'pcapplusplus-*-fedora-42-gcc-*-x86_64.tar.gz'
+            install: dnf install -y libpcap python3
+            python: python3
+          - name: RHEL 9.4 (Rocky Linux)
+            image: rockylinux/rockylinux:9.4
+            package: 'pcapplusplus-*-rhel-9.4-gcc-*-x86_64.tar.gz'
+            install: dnf install -y libpcap python3.12
+            python: python3.12
+          - name: Alpine 3.20
+            image: alpine:3.20
+            package: 'pcapplusplus-*-alpine-3.20*-gcc-*-x86_64.tar.gz'
+            install: apk add libpcap libstdc++ python3
+            python: python3
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download release package
+        uses: ./.github/actions/download-package
+        with:
+          package: ${{ matrix.package }}
+          tag: ${{ inputs.tag }}
+
+      - name: Test release package
+        env:
+          IMAGE: ${{ matrix.image }}
+          INSTALL: ${{ matrix.install }}
+          PYTHON: ${{ matrix.python }}
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work -e TAG -e INSTALL -e PYTHON "$IMAGE" sh -ec '
+            $INSTALL
+            $PYTHON -m venv /venv
+            /venv/bin/python -m pip install -r ci/release_test/requirements.txt
+            /venv/bin/python -m pytest ci/release_test --package package --tag "$TAG" -v
+          '
+
+  freebsd:
+    name: FreeBSD ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '14.1'
+            package: 'pcapplusplus-*-freebsd-14.1-clang-*-amd64.tar.gz'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download release package
+        uses: ./.github/actions/download-package
+        with:
+          package: ${{ matrix.package }}
+          tag: ${{ inputs.tag }}
+
+      - name: Test release package in a FreeBSD VM
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        with:
+          release: ${{ matrix.version }}
+          envs: 'TAG'
+          usesh: true
+          prepare: pkg install -y libpcap python3
+          run: |
+            set -e
+            python3 -m venv /tmp/venv
+            /tmp/venv/bin/python -m pip install -r ci/release_test/requirements.txt
+            /tmp/venv/bin/python -m pytest ci/release_test --package package --tag "$TAG" -v
