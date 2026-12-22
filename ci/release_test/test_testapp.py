@@ -32,11 +32,11 @@ def test_testapp_version(testapp, tag, run):
 
 def capture_command(testapp, *args):
     command = [str(testapp), *args]
-    # Capturing usually needs root on Linux and macOS. Use sudo where it doesn't ask for a
-    # password, like on the CI runners. Otherwise, e.g. locally, the user may already be
-    # allowed to capture (like macOS's access_bpf group).
+    # Capturing on Linux needs root. Use sudo where it doesn't ask for a password, like on
+    # the CI runners. On macOS, sudo doesn't pass on SIGINT to the app, so the user must
+    # be allowed to capture, e.g. in the access_bpf group, or as the CI workflow sets up.
     if (
-        sys.platform != "win32"
+        sys.platform.startswith("linux")
         and os.geteuid() != 0
         and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0
     ):
