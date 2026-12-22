@@ -1,6 +1,6 @@
 # All Target
 all:
-	clang++ `pkgconf --cflags PcapPlusPlus`-c -o main.o main.cpp
+	clang++ `pkgconf --cflags PcapPlusPlus` -c -o main.o main.cpp
 	clang++ -o PcapPlusPlusTestApp main.o `pkgconf --libs PcapPlusPlus`
 
 # Clean Target

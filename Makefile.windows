@@ -1,9 +1,28 @@
-include ../../../Dist/mk/PcapPlusPlus.mk
+# Build with MinGW-w64, for example:
+#   mingw32-make -f Makefile.windows PCAPPLUSPLUS_ROOT=<PACKAGE_DIR> PCAP_ROOT=<WinPcap_OR_Npcap_SDK_DIR>
+
+ifndef PCAPPLUSPLUS_ROOT
+$(error Set PCAPPLUSPLUS_ROOT to the PcapPlusPlus package folder)
+endif
+ifndef PCAP_ROOT
+$(error Set PCAP_ROOT to the WinPcap or Npcap SDK folder)
+endif
+
+PCAPPLUSPLUS_INCLUDES := $(PCAPPLUSPLUS_ROOT)/include/pcapplusplus
+PCAPPLUSPLUS_LIBS_DIR := $(PCAPPLUSPLUS_ROOT)/lib
+PCAPPLUSPLUS_LIBS := -lPcap++ -lPacket++ -lCommon++ -lwpcap -lPacket -lws2_32 -liphlpapi
+
+# The SDK has the 64-bit libraries in Lib/x64, and the 32-bit ones in Lib
+ifneq ($(findstring x86_64,$(shell g++.exe -dumpmachine)),)
+PCAP_LIBS_DIR := $(PCAP_ROOT)/Lib/x64
+else
+PCAP_LIBS_DIR := $(PCAP_ROOT)/Lib
+endif
 
 # All Target
 all:
-	g++.exe $(PCAPPP_BUILD_FLAGS) $(PCAPPP_INCLUDES) -c -o main.o main.cpp
-	g++.exe $(PCAPPP_LIBS_DIR) -static-libgcc -static-libstdc++ -o PcapPlusPlusTestApp.exe main.o $(PCAPPP_LIBS)
+	g++.exe -I$(PCAPPLUSPLUS_INCLUDES) -c -o main.o main.cpp
+	g++.exe -L$(PCAPPLUSPLUS_LIBS_DIR) -L$(PCAP_LIBS_DIR) -static-libgcc -static-libstdc++ -o PcapPlusPlusTestApp.exe main.o $(PCAPPLUSPLUS_LIBS)
 
 # Clean Target
 clean:
