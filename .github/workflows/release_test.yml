@@ -172,6 +172,12 @@ jobs:
           where.exe ld || true
           echo "gcc's own ld: $(gcc -print-prog-name=ld)"
           ld --version | head -1
+          # Check whether the ld that collect2 runs fails on its own, e.g. by loading the
+          # wrong DLLs from PATH
+          echo "Running gcc's own ld:"
+          "$(gcc -print-prog-name=ld)" --version | head -1 && echo "exit code 0" || echo "exit code $?"
+          echo "First PATH entries, as the test sees them:"
+          python -c "import os; print(*os.environ['PATH'].split(os.pathsep)[:6], sep='\n')"
 
       - name: Download release package
         uses: ./.github/actions/download-package
