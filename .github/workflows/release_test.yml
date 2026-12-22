@@ -159,9 +159,19 @@ jobs:
         run: |
           echo "$MINGW_BIN" >> "$GITHUB_PATH"
           echo "CMAKE_GENERATOR=MinGW Makefiles" >> "$GITHUB_ENV"
-          # Temporary: show the exact linker command and how far it gets, to find out why
-          # linking fails on x86_64 with only "ld returned 8 exit status"
-          echo "LDFLAGS=-v -Wl,--verbose" >> "$GITHUB_ENV"
+          # Temporary: show the linker commands, including the full path of the ld that
+          # collect2 runs, to find out why linking fails on x86_64 with only
+          # "ld returned 8 exit status"
+          echo "LDFLAGS=-v -Wl,-v" >> "$GITHUB_ENV"
+
+      # Temporary, see above. A separate step, because the PATH change applies to the next steps.
+      - name: Show which ld is found
+        if: matrix.msystem
+        run: |
+          echo "ld.exe on PATH, in order:"
+          where.exe ld || true
+          echo "gcc's own ld: $(gcc -print-prog-name=ld)"
+          ld --version | head -1
 
       - name: Download release package
         uses: ./.github/actions/download-package
