@@ -36,15 +36,18 @@ jobs:
           - name: Ubuntu 26.04 Intel compiler
             runner: ubuntu-26.04
             package: 'pcapplusplus-*-ubuntu-26.04-intel-*-x86_64.tar.gz'
-          - name: macOS 15 arm64
-            runner: macos-15
-            package: 'pcapplusplus-*-macos-arm64-clang-17.*.tar.gz'
+            intel-compiler: true
+          # Temporarily disabled: GitHub often has no macOS arm64 runner available
+          # - name: macOS 15 arm64
+          #   runner: macos-15
+          #   package: 'pcapplusplus-*-macos-arm64-clang-17.*.tar.gz'
           - name: macOS 15 Intel
             runner: macos-15-intel
             package: 'pcapplusplus-*-macos-x86_64-clang-17.*.tar.gz'
-          - name: macOS 26 arm64
-            runner: macos-26
-            package: 'pcapplusplus-*-macos-arm64-clang-21.*.tar.gz'
+          # Temporarily disabled: GitHub often has no macOS arm64 runner available
+          # - name: macOS 26 arm64
+          #   runner: macos-26
+          #   package: 'pcapplusplus-*-macos-arm64-clang-21.*.tar.gz'
           - name: macOS 26 Intel
             runner: macos-26-intel
             package: 'pcapplusplus-*-macos-x86_64-clang-21.*.tar.gz'
@@ -81,6 +84,20 @@ jobs:
       - name: Install libpcap
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+
+      # The package's libraries need the Intel compiler's runtime, so build with the Intel compiler
+      - name: Install the Intel compiler
+        if: matrix.intel-compiler
+        run: |
+          curl -fsSL https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB | sudo gpg --dearmor -o /usr/share/keyrings/oneapi-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" | sudo tee /etc/apt/sources.list.d/oneapi.list
+          sudo apt-get update
+          sudo apt-get install -y intel-oneapi-compiler-dpcpp-cpp
+          # Make the compiler available in the next steps, and have CMake use it
+          . /opt/intel/oneapi/setvars.sh
+          printenv >> "$GITHUB_ENV"
+          echo "CC=icx" >> "$GITHUB_ENV"
+          echo "CXX=icpx" >> "$GITHUB_ENV"
 
       # The Visual Studio packages are built with the WinPcap SDK, MinGW packages with the Npcap SDK
       - name: Install WinPcap
@@ -122,17 +139,17 @@ jobs:
           - name: Fedora 42
             image: fedora:42
             package: 'pcapplusplus-*-fedora-42-gcc-*-x86_64.tar.gz'
-            install: dnf install -y libpcap python3
+            install: dnf install -y libpcap libpcap-devel python3 cmake gcc-c++ make
             python: python3
           - name: RHEL 9.4 (Rocky Linux)
             image: rockylinux/rockylinux:9.4
             package: 'pcapplusplus-*-rhel-9.4-gcc-*-x86_64.tar.gz'
-            install: dnf install -y libpcap python3.12
+            install: dnf install -y --enablerepo=crb libpcap libpcap-devel python3.12 cmake gcc-c++ make
             python: python3.12
           - name: Alpine 3.20
             image: alpine:3.20
             package: 'pcapplusplus-*-alpine-3.20*-gcc-*-x86_64.tar.gz'
-            install: apk add libpcap libstdc++ python3
+            install: apk add libpcap libpcap-dev libstdc++ python3 cmake g++ make
             python: python3
 
     steps:
@@ -184,7 +201,7 @@ jobs:
           release: ${{ matrix.version }}
           envs: 'TAG'
           usesh: true
-          prepare: pkg install -y libpcap python3
+          prepare: pkg install -y libpcap python3 cmake
           run: |
             set -e
             python3 -m venv /tmp/venv
