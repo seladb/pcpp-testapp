@@ -91,6 +91,12 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
 
+      # Let the tests capture without root, like Wireshark's ChmodBPF does. With sudo, the
+      # app doesn't get the SIGINT that stops the capture.
+      - name: Allow capturing packets
+        if: runner.os == 'macOS'
+        run: sudo chmod o+rw /dev/bpf*
+
       # The package's libraries need the Intel compiler's runtime, so build with the Intel compiler
       - name: Install the Intel compiler
         if: matrix.intel-compiler
