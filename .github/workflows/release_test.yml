@@ -159,6 +159,9 @@ jobs:
         run: |
           echo "$MINGW_BIN" >> "$GITHUB_PATH"
           echo "CMAKE_GENERATOR=MinGW Makefiles" >> "$GITHUB_ENV"
+          # Temporary: show the exact linker command and how far it gets, to find out why
+          # linking fails on x86_64 with only "ld returned 8 exit status"
+          echo "LDFLAGS=-v -Wl,--verbose" >> "$GITHUB_ENV"
 
       - name: Download release package
         uses: ./.github/actions/download-package
