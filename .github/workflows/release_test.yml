@@ -122,17 +122,17 @@ jobs:
           - name: Fedora 42
             image: fedora:42
             package: 'pcapplusplus-*-fedora-42-gcc-*-x86_64.tar.gz'
-            install: dnf install -y libpcap python3
+            install: dnf install -y libpcap libpcap-devel python3 cmake gcc-c++ make
             python: python3
           - name: RHEL 9.4 (Rocky Linux)
             image: rockylinux/rockylinux:9.4
             package: 'pcapplusplus-*-rhel-9.4-gcc-*-x86_64.tar.gz'
-            install: dnf install -y libpcap python3.12
+            install: dnf install -y --enablerepo=crb libpcap libpcap-devel python3.12 cmake gcc-c++ make
             python: python3.12
           - name: Alpine 3.20
             image: alpine:3.20
             package: 'pcapplusplus-*-alpine-3.20*-gcc-*-x86_64.tar.gz'
-            install: apk add libpcap libstdc++ python3
+            install: apk add libpcap libpcap-dev libstdc++ python3 cmake g++ make
             python: python3
 
     steps:
@@ -184,7 +184,7 @@ jobs:
           release: ${{ matrix.version }}
           envs: 'TAG'
           usesh: true
-          prepare: pkg install -y libpcap python3
+          prepare: pkg install -y libpcap python3 cmake
           run: |
             set -e
             python3 -m venv /tmp/venv
