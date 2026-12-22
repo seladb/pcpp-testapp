@@ -1,0 +1,9 @@
+# All Target
+all:
+	icpx `pkg-config --cflags PcapPlusPlus` -c -o main.o main.cpp
+	icpx -o PcapPlusPlusTestApp main.o `pkg-config --libs PcapPlusPlus`
+
+# Clean Target
+clean:
+	rm main.o
+	rm PcapPlusPlusTestApp

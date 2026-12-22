@@ -36,10 +36,11 @@ def tag(request) -> str:
 def run():
     """Run a command, assert it succeeded and return its output"""
 
-    def run(*command, cwd):
+    def run(*command, cwd, env=None):
         result = subprocess.run(
             command,
             cwd=cwd,
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
