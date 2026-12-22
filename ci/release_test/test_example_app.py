@@ -2,8 +2,6 @@ import shutil
 import subprocess
 import sys
 
-import pytest
-
 
 def run(*command, cwd):
     result = subprocess.run(
@@ -18,9 +16,6 @@ def run(*command, cwd):
     return result.stdout
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32", reason="Building on Windows is not supported yet"
-)
 def test_example_app(package):
     # Build the app the way users do: in a "build" folder inside the app's folder.
     # Remove the folder first, so a previous run's CMake cache isn't reused.
@@ -29,9 +24,15 @@ def test_example_app(package):
     run(
         "cmake", "-S", ".", "-B", "build", f"-DPcapPlusPlus_ROOT={package}", cwd=app_dir
     )
-    run("cmake", "--build", "build", cwd=app_dir)
+    # Visual Studio builds Debug by default, which doesn't link with a Release package.
+    # Other generators ignore --config.
+    run("cmake", "--build", "build", "--config", "Release", cwd=app_dir)
 
-    # The app's CMakeLists.txt puts the binary next to the sources, and the app reads
-    # 1_packet.pcap from the current directory
-    output = run(app_dir / "example-app", cwd=app_dir)
+    # The app's CMakeLists.txt puts the binary next to the sources, or in a Release
+    # folder with Visual Studio. The app reads 1_packet.pcap from the current directory.
+    name = "example-app.exe" if sys.platform == "win32" else "example-app"
+    executable = app_dir / name
+    if not executable.is_file():
+        executable = app_dir / "Release" / name
+    output = run(executable, cwd=app_dir)
     assert output.strip() == "Source IP is '10.0.0.138'; Dest IP is '10.0.0.1'"
