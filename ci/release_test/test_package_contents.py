@@ -180,6 +180,11 @@ def test_top_level(package, lib_dir):
     )
 
 
+def test_readme_mentions_version(package, tag):
+    readme = package / "README.release.md"
+    assert tag in readme.read_text(encoding="utf-8")
+
+
 def test_headers(package):
     assert names(package / "include") == ["pcapplusplus"]
     check_files(package / "include" / "pcapplusplus", HEADERS)
