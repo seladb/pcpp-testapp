@@ -1,3 +1,4 @@
+import calendar
 import re
 import sys
 
@@ -180,9 +181,45 @@ def test_top_level(package, lib_dir):
     )
 
 
-def test_readme_mentions_version(package, tag):
-    readme = package / "README.release.md"
-    assert tag in readme.read_text(encoding="utf-8")
+@pytest.fixture
+def readme(package):
+    return (package / "README.release.md").read_text(encoding="utf-8")
+
+
+def test_readme_title(readme, tag):
+    # Tags are vYY.MM, e.g. v26.07 is the July 2026 release
+    year, month = tag.removeprefix("v").split(".")
+    title = (
+        f"{calendar.month_name[int(month)]} 20{year} release of PcapPlusPlus ({tag})"
+    )
+    assert readme.splitlines()[0] == title
+
+
+def test_readme_package_contents(request, readme, package, lib_dir, tag):
+    # Known bugs in the v26.07 READMEs. Fixed READMEs in later releases should pass.
+    if tag == "v26.07":
+        if lib_dir.name == "lib64":
+            reason = (
+                "The v26.07 README says lib/, but Fedora and RHEL packages have lib64/"
+            )
+            request.applymarker(pytest.mark.xfail(reason=reason, strict=True))
+        elif IS_WINDOWS and (lib_dir / "libCommon++.a").is_file():
+            reason = "The v26.07 MinGW README lists Visual Studio's .lib library names"
+            request.applymarker(pytest.mark.xfail(reason=reason, strict=True))
+
+    section = re.search(r"This package contains:\n-+\n(.*?)\n\n", readme, re.DOTALL)
+    assert section, "No 'This package contains' section"
+
+    # Every folder the README mentions, e.g. "(under `lib/cmake/pcapplusplus`)", exists
+    folders = re.findall(r"\(under `([^`]+)`\)", section.group(1))
+    assert folders
+    missing = [f for f in folders if not (package / f.replace("\\", "/")).is_dir()]
+    assert missing == [], f"Folders in the README that aren't in the package: {missing}"
+
+    # The README lists the library files, e.g. "    - libCommon++.a"
+    listed = sorted(re.findall(r"^ {4}- (\S+)$", section.group(1), re.MULTILINE))
+    actual = sorted(path.name for path in lib_dir.iterdir() if path.is_file())
+    assert listed == actual
 
 
 def test_headers(package):
