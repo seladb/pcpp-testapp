@@ -37,13 +37,14 @@ jobs:
             runner: ubuntu-26.04
             package: 'pcapplusplus-*-ubuntu-26.04-intel-*-x86_64.tar.gz'
             intel-compiler: true
-          - name: macOS 15 arm64
-            runner: macos-15
-            package: 'pcapplusplus-*-macos-arm64-clang-17.*.tar.gz'
+          # Temporarily disabled: GitHub often has no macOS arm64 runner available
+          # - name: macOS 15 arm64
+          #   runner: macos-15
+          #   package: 'pcapplusplus-*-macos-arm64-clang-17.*.tar.gz'
           - name: macOS 15 Intel
             runner: macos-15-intel
             package: 'pcapplusplus-*-macos-x86_64-clang-17.*.tar.gz'
-          # Temporarily disabled: GitHub often has no macos-26 arm64 runner available
+          # Temporarily disabled: GitHub often has no macOS arm64 runner available
           # - name: macOS 26 arm64
           #   runner: macos-26
           #   package: 'pcapplusplus-*-macos-arm64-clang-21.*.tar.gz'
