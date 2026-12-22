@@ -157,27 +157,8 @@ jobs:
         env:
           MINGW_BIN: ${{ steps.msys2.outputs.msys2-location }}\${{ matrix.msystem }}\bin
         run: |
-          echo "$MINGW_BIN" >> "$GITHUB_PATH"
+          echo "MINGW_BIN=$MINGW_BIN" >> "$GITHUB_ENV"
           echo "CMAKE_GENERATOR=MinGW Makefiles" >> "$GITHUB_ENV"
-          # Temporary: show the linker commands, including the full path of the ld that
-          # collect2 runs, to find out why linking fails on x86_64 with only
-          # "ld returned 8 exit status"
-          echo "LDFLAGS=-v -Wl,-v" >> "$GITHUB_ENV"
-
-      # Temporary, see above. A separate step, because the PATH change applies to the next steps.
-      - name: Show which ld is found
-        if: matrix.msystem
-        run: |
-          echo "ld.exe on PATH, in order:"
-          where.exe ld || true
-          echo "gcc's own ld: $(gcc -print-prog-name=ld)"
-          ld --version | head -1
-          # Check whether the ld that collect2 runs fails on its own, e.g. by loading the
-          # wrong DLLs from PATH
-          echo "Running gcc's own ld:"
-          "$(gcc -print-prog-name=ld)" --version | head -1 && echo "exit code 0" || echo "exit code $?"
-          echo "First PATH entries, as the test sees them:"
-          python -c "import os; print(*os.environ['PATH'].split(os.pathsep)[:6], sep='\n')"
 
       - name: Download release package
         uses: ./.github/actions/download-package
@@ -187,6 +168,9 @@ jobs:
 
       - name: Test release package
         run: |
+          # Put MinGW first: Git Bash puts Git's own 64-bit DLLs first on PATH, and the ld that
+          # gcc runs loads them instead of MSYS2's, then fails to start
+          if [ -n "$MINGW_BIN" ]; then export PATH="$(cygpath -u "$MINGW_BIN"):$PATH"; fi
           python -m pip install -r ci/release_test/requirements.txt
           python -m pytest ci/release_test --package package --tag "$TAG" -v
 
