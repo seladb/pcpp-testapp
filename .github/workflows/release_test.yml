@@ -36,15 +36,17 @@ jobs:
           - name: Ubuntu 26.04 Intel compiler
             runner: ubuntu-26.04
             package: 'pcapplusplus-*-ubuntu-26.04-intel-*-x86_64.tar.gz'
+            intel-compiler: true
           - name: macOS 15 arm64
             runner: macos-15
             package: 'pcapplusplus-*-macos-arm64-clang-17.*.tar.gz'
           - name: macOS 15 Intel
             runner: macos-15-intel
             package: 'pcapplusplus-*-macos-x86_64-clang-17.*.tar.gz'
-          - name: macOS 26 arm64
-            runner: macos-26
-            package: 'pcapplusplus-*-macos-arm64-clang-21.*.tar.gz'
+          # Temporarily disabled: GitHub often has no macos-26 arm64 runner available
+          # - name: macOS 26 arm64
+          #   runner: macos-26
+          #   package: 'pcapplusplus-*-macos-arm64-clang-21.*.tar.gz'
           - name: macOS 26 Intel
             runner: macos-26-intel
             package: 'pcapplusplus-*-macos-x86_64-clang-21.*.tar.gz'
@@ -81,6 +83,20 @@ jobs:
       - name: Install libpcap
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+
+      # The package's libraries need the Intel compiler's runtime, so build with the Intel compiler
+      - name: Install the Intel compiler
+        if: matrix.intel-compiler
+        run: |
+          curl -fsSL https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB | sudo gpg --dearmor -o /usr/share/keyrings/oneapi-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" | sudo tee /etc/apt/sources.list.d/oneapi.list
+          sudo apt-get update
+          sudo apt-get install -y intel-oneapi-compiler-dpcpp-cpp
+          # Make the compiler available in the next steps, and have CMake use it
+          . /opt/intel/oneapi/setvars.sh
+          printenv >> "$GITHUB_ENV"
+          echo "CC=icx" >> "$GITHUB_ENV"
+          echo "CXX=icpx" >> "$GITHUB_ENV"
 
       # The Visual Studio packages are built with the WinPcap SDK, MinGW packages with the Npcap SDK
       - name: Install WinPcap
