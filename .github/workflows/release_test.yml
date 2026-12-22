@@ -55,18 +55,24 @@ jobs:
             runner: windows-2025
             package: 'pcapplusplus-*-windows-vs*-x64-release.zip'
             pcap: winpcap
+            cmake-platform: x64
           - name: Windows Visual Studio Win32
             runner: windows-2025
             package: 'pcapplusplus-*-windows-vs*-win32-release.zip'
             pcap: winpcap
+            cmake-platform: Win32
           - name: Windows MinGW x86_64
             runner: windows-2025
             package: 'pcapplusplus-*-windows-mingw64-x86_64-gcc-*.zip'
             pcap: npcap
+            msystem: mingw64
+            mingw-arch: x86_64
           - name: Windows MinGW i386
             runner: windows-2025
             package: 'pcapplusplus-*-windows-mingw64-i386-gcc-*.zip'
             pcap: npcap
+            msystem: mingw32
+            mingw-arch: i686
     defaults:
       run:
         shell: bash # Also on Windows
@@ -106,6 +112,11 @@ jobs:
         run: |
           Invoke-WebRequest https://raw.githubusercontent.com/PcapPlusPlus/winpcap-installer/0b82e94a08529dec082f642b3c83323b4a961cad/winpcap-truesight-meter-4.1.3.exe -OutFile winpcap.exe
           Start-Process .\winpcap.exe -ArgumentList /S -Wait
+          # The SDK, for building example-app. It's a 7-Zip archive despite its name.
+          Invoke-WebRequest https://raw.githubusercontent.com/seladb/PcapPlusPlus-Deploy/e455ad26ca1365e2f32889002e309e1ab642e6cb/Packages/WpdPack_4_1_2.zip -OutFile wpdpack.7z
+          7z x wpdpack.7z -oC:\
+          echo "PCAP_ROOT=C:\WpdPack" >> $env:GITHUB_ENV
+          echo "Packet_ROOT=C:\WpdPack" >> $env:GITHUB_ENV
 
       # The free Npcap version that still supports silent install, same as in PcapPlusPlus CI
       - name: Install Npcap
@@ -116,6 +127,38 @@ jobs:
           Start-Process .\npcap.exe -ArgumentList '/S', '/winpcap_mode' -Wait
           Copy-Item C:\Windows\System32\Npcap\*.dll C:\Windows\System32
           Copy-Item C:\Windows\SysWOW64\Npcap\*.dll C:\Windows\SysWOW64
+          # The SDK, for building example-app
+          Invoke-WebRequest https://npcap.com/dist/npcap-sdk-1.12.zip -OutFile npcap-sdk.zip
+          Expand-Archive npcap-sdk.zip -DestinationPath C:\Npcap-sdk
+          echo "PCAP_ROOT=C:\Npcap-sdk" >> $env:GITHUB_ENV
+          echo "Packet_ROOT=C:\Npcap-sdk" >> $env:GITHUB_ENV
+
+      # CMake reads the generator and the platform from these variables
+      # CMake ignores CMAKE_GENERATOR_PLATFORM unless CMAKE_GENERATOR is set too
+      - name: Use Visual Studio for CMake
+        if: matrix.cmake-platform
+        run: |
+          echo "CMAKE_GENERATOR=Visual Studio 18 2026" >> "$GITHUB_ENV"
+          echo "CMAKE_GENERATOR_PLATFORM=${{ matrix.cmake-platform }}" >> "$GITHUB_ENV"
+
+      - name: Install MinGW
+        if: matrix.msystem
+        id: msys2
+        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: ${{ matrix.msystem }}
+          install: >-
+            mingw-w64-${{ matrix.mingw-arch }}-cmake
+            mingw-w64-${{ matrix.mingw-arch }}-gcc
+            mingw-w64-${{ matrix.mingw-arch }}-make
+
+      - name: Use MinGW for CMake
+        if: matrix.msystem
+        env:
+          MINGW_BIN: ${{ steps.msys2.outputs.msys2-location }}\${{ matrix.msystem }}\bin
+        run: |
+          echo "MINGW_BIN=$MINGW_BIN" >> "$GITHUB_ENV"
+          echo "CMAKE_GENERATOR=MinGW Makefiles" >> "$GITHUB_ENV"
 
       - name: Download release package
         uses: ./.github/actions/download-package
@@ -125,6 +168,9 @@ jobs:
 
       - name: Test release package
         run: |
+          # Put MinGW first: Git Bash puts Git's own 64-bit DLLs first on PATH, and the ld that
+          # gcc runs loads them instead of MSYS2's, then fails to start
+          if [ -n "$MINGW_BIN" ]; then export PATH="$(cygpath -u "$MINGW_BIN"):$PATH"; fi
           python -m pip install -r ci/release_test/requirements.txt
           python -m pytest ci/release_test --package package --tag "$TAG" -v
 
